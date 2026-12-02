@@ -1,0 +1,66 @@
+"""Explicit, narrowly scoped integrations for a personal desktop."""
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import urllib.request
+from pathlib import Path
+
+
+def repository(slug):
+    if not isinstance(slug, str) or not re.fullmatch(r"[A-Za-z0-9-]{1,39}/[\w.-]{1,100}", slug, re.ASCII) or slug.split("/")[1] in (".",".."):
+        raise ValueError("Enter a public repository as owner/name")
+    url = "https://api.github.com/repos/" + slug
+    request = urllib.request.Request(url, headers={"User-Agent":"NEXORA-local","Accept":"application/vnd.github+json"})
+    with urllib.request.urlopen(request, timeout=15) as response:
+        data = json.load(response)
+    return {key: data.get(key) for key in ("full_name","description","html_url","default_branch","language","open_issues_count","pushed_at")}
+
+
+def open_workspace(path):
+    if sys.platform == "win32":
+        os.startfile(str(path))
+    else:
+        command = "open" if sys.platform == "darwin" else "xdg-open"
+        subprocess.run([command, str(path)], check=True, timeout=12)
+
+
+_model = None
+_voice_lock = threading.Lock()
+
+
+def transcribe(raw):
+    global _model
+    directory = os.environ.get("NEXORA_VOSK_MODEL") or Path(__file__).resolve().parents[1] / "models" / "vosk-model-small-en-us-0.15"
+    if not directory or not Path(directory).is_dir():
+        raise ValueError("Run setup_voice.py once, then try Talk again")
+    if not raw or len(raw) > 1_920_000 or len(raw) % 2:
+        raise ValueError("Record up to 60 seconds of 16 kHz mono PCM")
+    from vosk import Model, KaldiRecognizer
+    with _voice_lock:
+        if _model is None:
+            _model = Model(directory)
+        recognizer = KaldiRecognizer(_model, 16000)
+        parts = []
+        for start in range(0, len(raw), 8000):
+            if recognizer.AcceptWaveform(raw[start:start+8000]):
+                parts.append(json.loads(recognizer.Result()).get("text",""))
+        parts.append(json.loads(recognizer.FinalResult()).get("text",""))
+    return " ".join(filter(None, parts))
+
+
+def open_calculator():
+    import shutil
+    if sys.platform == "darwin":
+        command = ["open", "-a", "Calculator"]
+    elif sys.platform == "win32":
+        command = [str(Path(os.environ["SystemRoot"]) / "System32" / "calc.exe")]
+    else:
+        program = next((path for name in ("gnome-calculator", "kcalc", "xcalc")
+                        if (path := shutil.which(name))), None)
+        if not program:
+            raise ValueError("Install a supported desktop calculator first")
+        command = [program]
+    subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

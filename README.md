@@ -1,1 +1,69 @@
-# NEXORA-AI
+# NEXORA AI 1.1
+
+A single-user, local-first personal assistant with six specialists, a collaborating agent team, a voice book reader and scheduled briefings. Python serves a responsive browser interface. SQLite stores your conversations, documents and reading positions. Ollama runs inference locally. No paid API key is required.
+
+## Start on Windows
+
+1. Install Python 3.11 or 3.12 (64-bit, with Python Launcher) and [Ollama](https://ollama.com/download/windows).
+2. Extract the project. Double-click **setup_windows.bat** once to install document, search and speech dependencies into a project virtual environment and fetch the offline English speech model. Internet is required during setup.
+3. Start Ollama and run `ollama pull qwen3:4b` in a terminal. Smaller machines can use `ollama pull qwen3:0.6b`. The smaller model can struggle with planning and tool selection.
+4. Double-click **start_windows.bat**. The dashboard opens at **http://127.0.0.1:8765**. Keep the terminal running. Click the refresh button beside the model selector after installing a model.
+
+For an existing v1 installation, stop the old server and back up its entire **data** folder. Copy that folder into the newly extracted project before starting, or use `python server.py --data "PATH_TO_EXISTING_DATA"` from the configured environment. The new tables are created alongside the existing chats, approvals, tasks and memory.
+
+## Open a book by voice
+
+1. Choose **Library → Choose document → Index locally**. A descriptive filename makes the book easy to request, for example **Digital Electronics.pdf**.
+2. Click **Talk**, allow microphone access, say **“Open Digital Electronics”**, then click **Stop recording**. By default the transcript is submitted on stop. Turn off **Send when I stop** to edit it first.
+3. Say **“Read aloud”**, **“Next passage”**, **“Previous passage”** or **“Resume my book”**. The same commands work in the message box, including while Ollama is offline.
+4. Ask **“Explain this passage with an example.”** With Ollama running, the assistant receives the open book, passage location, excerpt and recent conversation. The book has its own persistent chat.
+5. Choose **Voice options** to preview installed local voices. **Read replies** controls spoken answers. The voice list and microphone permission depend on the device and browser. The default speech recognizer understands English. To use another Vosk model, set **NEXORA_VOSK_MODEL** to its extracted directory before launch. Book commands currently use English.
+6. Reopen the app to return to your last selected chat. Opening a previous title restores that book's chat and last displayed passage. Bookmarks track the reader's passage. The **Original PDF** link opens the original layout at the corresponding page in a separate browser tab. Scrolling inside the browser's native PDF viewer does not update the NEXORA bookmark.
+
+Audio is transcribed in memory. Submitted AI questions and replies are saved as text. Navigation updates a bookmark. Talk is push-to-talk and stops after about a minute. There is no background microphone listener. Books support text PDFs and DOCX, TXT, Markdown and CSV. Limits are 40 MiB per file, 2,000 PDF pages and 8 million extracted characters. Image-only scans need OCR before import. Text extraction can lose complex table layouts.
+
+## Use the workspace
+
+| Feature | How to use it |
+|---|---|
+| Agent team | Choose **Agent team**. A planner assigns two or three specialists, workers can call tools, and a final model pass reviews their reports and tool receipts. Expand activity beneath the answer to inspect the handoffs. The agents share your selected model. |
+| Memory and files | Ask to remember a preference or propose a new workspace file. Review the exact payload in **Approvals**. Approved memory is searchable across chats. Workspace files use simple filenames and exclusive creation. |
+| Documents | Search passages locally or ask the model to cite the book and page or paragraph. Original PDFs and extracted passages stay in SQLite. |
+| Research | Enable **Public web search** for one prompt. DDGS provides public snippets. English Wikipedia search is the fallback. Queries may include information from the current conversation. |
+| GitHub | **Connections** fetches metadata for a public owner/repository and indexes it as a document. This integration is read-only. |
+| Computer | Request a file-manager or calculator launch and approve it. Apps launch on the server computer. Linux needs a graphical session with xdg-open or a supported calculator installed. |
+| Schedules | Choose a task or a local AI briefing, set the first occurrence and frequency, then approve. Briefs use approved memory and current tasks and appear as conversations. Reopen the page for updated background results. Failed briefs can be retried. |
+
+Schedules run while the server is awake. On restart, each overdue schedule produces one catch-up occurrence. Daily and weekly repeats use fixed UTC intervals. The briefing worker runs independently of the browser and uses the same model execution lock as interactive chat. Use one server process per data directory.
+
+## Linux and macOS
+
+Use Python 3.11 or 3.12 and install Ollama for your system. From the project folder:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-optional.txt
+.venv/bin/python setup_voice.py
+ollama pull qwen3:4b
+sh start_linux_mac.sh
+```
+
+If Ollama is not running, start `ollama serve` in a separate terminal. For a minimal text-only installation, Python alone can launch the dashboard, SQLite store and Ollama client. Add `pypdf` for PDF, `defusedxml` for DOCX, and `vosk` plus the acoustic model for speech input.
+
+## Phones and tablets
+
+The layout supports portrait and landscape. The host listens on loopback. To use a separate device, use an authenticated SSH client with local port forwarding to a computer you own running both NEXORA and SSH. Forward **device 127.0.0.1:8765** to **host 127.0.0.1:8765** and open the loopback URL in the device browser. A terminal client can use `ssh -N -L 8765:127.0.0.1:8765 user@your-computer`. Merely entering the laptop's LAN address will not connect. Mobile microphone, SSH background behavior and voice availability vary by OS.
+
+## Local data and architecture
+
+- **server.py** serves JSON and static assets, validates local requests, and starts scheduled work. The HTTP listener uses loopback, same-origin checks and a write token. The app has no multi-user authentication.
+- **agent.py** holds the v1-compatible store, bounded tools and Ollama client. **nexora/team.py** coordinates the planner, specialists and reviewer. Model review can miss errors. Inspect the tool receipts for consequential decisions.
+- **nexora/books.py** resolves spoken titles and saves reading sessions. **documents.py** extracts and retrieves passages. **integrations.py** handles speech, GitHub and allowlisted desktop actions. **automation.py** persists time-based work. **api.py** exposes dashboard commands.
+- **web/** contains the responsive interface, book reader, voice selection and microphone audio worklet. No remote fonts, frontend build or cloud speech service is required.
+- **data/** holds plaintext SQLite records and local workspace files. **models/** holds downloaded speech weights. Both are excluded from Git. Use trusted local accounts and keep backup copies while the server is stopped.
+
+## Tests
+
+Run `python -m unittest discover -s tests -v` using the environment with document dependencies installed. The suite covers baseline features, agent handoffs, approval-gated effects, one-shot and recurring schedules, brief retries, document parsing, duplicate titles, and reading/chat persistence. GitHub, search and speech adapters have deterministic contract tests.
+
+For browser workflows, install Playwright in a development environment, run `python -m playwright install chromium` and then `python tests/browser_smoke.py`. Alternatively set **CHROMIUM_BIN** to a Chromium executable. The test exercises a real HTTP server and SQLite with a deterministic model, at three viewport sizes.
