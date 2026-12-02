@@ -179,6 +179,7 @@ async function dictate() {
         if (!result.text) throw Error('No speech recognized.');
         $('prompt').value = ($('prompt').value+' '+result.text).trim();
         if ($('voiceChat').checked && !busy) $('send').requestSubmit();
+        else $('notice').textContent = 'Review the transcript above, then press Run agent.';
         $('prompt').focus();
       } catch (err) { error(err); }
       finally { mic.disabled = false; mic.textContent = 'Talk'; }

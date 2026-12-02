@@ -4,7 +4,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-from nexora import personalization
+from nexora import personalization, workflows
 from nexora.language import GUIDANCE
 from nexora import automation, books, documents, integrations, research, team
 
@@ -48,7 +48,7 @@ class Store:
         CREATE TABLE IF NOT EXISTS memory(id INTEGER PRIMARY KEY,key TEXT UNIQUE,value TEXT,created TEXT);
         CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY,title TEXT,details TEXT,done INTEGER DEFAULT 0,created TEXT);
         CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY,kind TEXT,payload TEXT,status TEXT DEFAULT 'pending',created TEXT);
-        ''' + automation.SCHEMA + books.SCHEMA + personalization.SCHEMA)
+        ''' + automation.SCHEMA + books.SCHEMA + personalization.SCHEMA + workflows.SCHEMA)
     @contextmanager
     def connect(self):
         c=sqlite3.connect(self.db,timeout=15); c.row_factory=sqlite3.Row
@@ -111,6 +111,7 @@ TOOLS=[
  spec('propose_task','Request approval to add a task',{'title':'Task title','details':'Details or due date'},['title','details']),
  spec('propose_file','Request approval to create a new text/code file; never overwrites',{'filename':'Simple filename','content':'Complete text'},['filename','content'])]
 TOOLS.extend([
+ spec('find_in_documents','Find statements in the local library when the user gives a phrase without a filename. Include document name and exact page or paragraph in the answer.',{'query':'Distinctive words from the statement'},['query']),
  spec('list_documents','List indexed document names',{},[]),
  spec('search_document','Retrieve source passages with location labels. Empty query returns opening passages.',{'name':'Exact indexed name','query':'Keywords from the source'},['name','query']),
  spec('propose_schedule','Request approval to create a scheduled local task',{'title':'Task title','due':'Future ISO timestamp with timezone','frequency':'once, daily or weekly'},['title','due','frequency']),
@@ -125,6 +126,7 @@ def bounded(args,key,n,empty=False):
 
 def execute(store,name,args,web=False):
     if not isinstance(args,dict): raise ValueError('Invalid tool arguments')
+    if name=='find_in_documents': return {'matches':workflows.find(store,bounded(args,'query',400))[:4]}
     if name=='list_documents': return {'documents':store.rows('SELECT name FROM documents ORDER BY name')}
     if name=='search_document': return {'passages':documents.search(store,bounded(args,'name',120),bounded(args,'query',240,True))}
     if name=='propose_schedule':

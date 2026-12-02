@@ -16,13 +16,19 @@ For an existing v1 installation, stop the old server and back up its entire **da
 ## Open a book by voice
 
 1. Choose **Library → Choose document → Index locally**. A descriptive filename makes the book easy to request, for example **Digital Electronics.pdf**.
-2. Click **Talk**, allow microphone access, say **“Open Digital Electronics”**, then click **Stop recording**. By default the transcript is submitted on stop. Turn off **Send when I stop** to edit it first.
+2. Click **Talk**, allow microphone access, say **“Open Digital Electronics”**, then click **Stop recording**. Review the transcript on stop and press **Run agent**. Turn on **Send automatically** to submit as soon as the recording ends.
 3. Say **“Read aloud”**, **“Next passage”**, **“Previous passage”** or **“Resume my book”**. The same commands work in the message box, including while Ollama is offline.
 4. Ask **“Explain this passage with an example.”** With Ollama running, the assistant receives the open book, passage location, excerpt and recent conversation. The book has its own persistent chat.
 5. Choose **Voice options** to preview installed local voices. **Read replies** controls spoken answers. The voice list and microphone permission depend on the device and browser. The default multilingual recognizer (faster-whisper, CPU) detects speech locally and transcribes it in its original language. First use downloads the multilingual base model; subsequent use reuses the cached weights. For an offline installation set **NEXORA_WHISPER_MODEL** to an extracted faster-whisper model directory. **English (Vosk)** remains available under Voice options. The assistant follows the language of each request or an explicit instruction such as ‘Hinglish mein samjhao’. Try ‘Digital Electronics kholo’, ‘अगला पन्ना’, ‘padh ke sunao’, or ‘jahan chhoda tha’. Mixed speech and spoken book titles may need transcript correction. Automatic reading voice selection uses the device’s installed voices.
 6. Reopen the app to return to your last selected chat. Opening a previous title restores that book's chat and last displayed passage. Bookmarks track the reader's passage. The **Original PDF** link opens the original layout at the corresponding page in a separate browser tab. Scrolling inside the browser's native PDF viewer does not update the NEXORA bookmark.
 
 Audio is transcribed in memory. Submitted AI questions and replies are saved as text. Navigation updates a bookmark. Talk is push-to-talk and stops after about a minute. There is no background microphone listener. Books support text PDFs and DOCX, TXT, Markdown and CSV. Limits are 40 MiB per file, 2,000 PDF pages and 8 million extracted characters. Image-only scans need OCR before import. Text extraction can lose complex table layouts.
+
+## Find a statement and compare sources
+
+- Import a text PDF in **Library**, then enter a statement in **Find** or say **“Search my PDFs for”** followed by your phrase. In chat use **“Search my PDFs [phrase]”**, **“Which PDF mentions [phrase]?”**, or **“PDFs mein dhundo [phrase]”**. The reader opens the top match, shows the indexed title and page, and links to the original PDF at that page. With **Read replies** enabled, NEXORA reads the title, location and opening excerpt. Keyword matching expands common domain synonyms. Model numbers and distinctive phrases work best.
+- Use **Projects** to group documents and save requirements, decisions and open work. Choose two indexed datasheets and start a comparison. The checklist shows direct excerpts and locations for supply, output, range and controller dependency, with a vendor question for each. Use **Draft assessment in chat** to ask the local model for a compatibility judgment against your requirements.
+- NEXORA saves progress after each datasheet. Pause after the current source, or reopen a saved comparison and resume the remaining source. Completed comparisons export editable Word and Excel files. Run the launcher to install the export dependencies.
 
 ## Personal recommendations
 

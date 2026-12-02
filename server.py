@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from agent import Store, Ollama, agent, ROLES
-from nexora import api, automation, personalization
+from nexora import api, automation, personalization, workflows
 
 BASE=Path(__file__).resolve().parent
 
@@ -28,6 +28,15 @@ def build_server(store,client,port=8765):
             if not self.valid(): return self.send(403,{'error':'Local access only'})
             u=urlsplit(self.path); p=u.path; q=parse_qs(u.query)
             try:
+                if p=='/api/comparison':
+                    return self.send(200,workflows.comparison(store,int(q['id'][0])))
+                if p=='/api/comparison/export':
+                    kind=q['format'][0]
+                    try:
+                        data=workflows.export(store,int(q['id'][0]),kind)
+                    except ImportError:
+                        raise ValueError("Run Launch_NEXORA.bat to install Word and Excel export support.")
+                    return self.send(200,data,'application/octet-stream')
                 if p=='/api/book/pdf':
                     rows=store.rows('SELECT pdf FROM originals WHERE document=?',(int(q['id'][0]),))
                     if not rows: return self.send(404,{'error':'Original PDF unavailable'})
@@ -36,13 +45,13 @@ def build_server(store,client,port=8765):
                 if p=='/api/status':
                     try: return self.send(200,{'online':True,'models':client.models()})
                     except Exception as e: return self.send(200,{'online':False,'models':[],'error':str(e)})
-                if p=='/api/state': return self.send(200,{'learning':personalization.profile(store),'chats':store.chats(),'memory':store.memory(),'tasks':store.tasks(),'approvals':store.approvals(),'files':store.files(),'documents':store.rows('SELECT d.id,d.name,s.chat FROM documents d LEFT JOIN book_sessions s ON s.document=d.id ORDER BY d.id DESC'),'briefs':store.rows('SELECT * FROM briefs ORDER BY id DESC LIMIT 60'),'schedules':store.rows('SELECT * FROM schedules ORDER BY id DESC')})
+                if p=='/api/state': return self.send(200,{'workflows':workflows.overview(store),'learning':personalization.profile(store),'chats':store.chats(),'memory':store.memory(),'tasks':store.tasks(),'approvals':store.approvals(),'files':store.files(),'documents':store.rows('SELECT d.id,d.name,s.chat FROM documents d LEFT JOIN book_sessions s ON s.document=d.id ORDER BY d.id DESC'),'briefs':store.rows('SELECT * FROM briefs ORDER BY id DESC LIMIT 60'),'schedules':store.rows('SELECT * FROM schedules ORDER BY id DESC')})
                 if p=='/api/history': return self.send(200,{'messages':store.history(int(q['id'][0]))})
                 if p=='/api/file':
                     f=store.path(q['name'][0])
                     with f.open('rb') as file: data=file.read(60001)
                     return self.send(200,{'name':f.name,'content':data[:60000].decode('utf-8',errors='replace'),'truncated':len(data)>60000})
-                files={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/studio.js':'studio.js','/capture.js':'capture.js','/reader.js':'reader.js'}
+                files={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/studio.js':'studio.js','/capture.js':'capture.js','/reader.js':'reader.js','/workflows.js':'workflows.js'}
                 if p in files:
                     f=BASE/'web'/files[p]; return self.send(200,f.read_bytes(),(mimetypes.guess_type(f.name)[0] or 'text/plain')+'; charset=utf-8')
                 return self.send(404,{'error':'Not found'})

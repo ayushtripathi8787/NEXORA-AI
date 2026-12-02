@@ -51,8 +51,8 @@ function readReply(text) {
   if ($('speak').checked) speakLocal(text);
 }
 
-async function openBook(id, move=0, aloud=false) {
-  const book = await api('book/open',{document:id,move});
+async function openBook(id, move=0, aloud=false, passage=null) {
+  const book = await api('book/open',{document:id,move,passage});
   stopSpeech();
   activeBook = book;
   if (chat !== book.chat) {

@@ -1,17 +1,40 @@
 """Dashboard commands, usable with Ollama offline."""
 import base64
 import json
-from . import automation, books, documents, integrations, personalization
+from . import automation, books, documents, integrations, personalization, workflows
 
 
 def handle(store, path, data):
-    from agent import execute
+    from agent import bounded, execute
+    if path == "/api/library/search":
+        return {"matches": workflows.find(store,bounded(data,"query",16000),data.get("project"))}
+    if path == "/api/project":
+        if data.get("id"):
+            store.run("UPDATE projects SET notes=? WHERE id=?",(bounded(data,"notes",12000,True),int(data["id"])))
+            return {"ok":True}
+        return {"id":store.run("INSERT INTO projects(name) VALUES(?)",(bounded(data,"name",120).strip(),))}
+    if path == "/api/project/document":
+        store.run("""INSERT OR IGNORE INTO project_documents
+                   SELECT p.id,d.id FROM projects p CROSS JOIN documents d WHERE p.id=? AND d.id=?""",
+                  (int(data["project"]),int(data["document"])))
+        return {"ok":True}
+    if path == "/api/comparison":
+        first,second = int(data["first"]),int(data["second"])
+        if first==second or len(store.rows("SELECT id FROM documents WHERE id IN (?,?)",(first,second)))!=2:
+            raise ValueError("Choose two different indexed datasheets")
+        project = data.get("project")
+        if project is not None and len(store.rows("SELECT document FROM project_documents WHERE project=? AND document IN (?,?)",(project,first,second)))!=2:
+            raise ValueError("Add both documents to the project first")
+        return {"id":store.run("INSERT INTO comparisons(project,first,second,requirements) VALUES(?,?,?,?)",
+                               (project,first,second,bounded(data,"requirements",6000,True)))}
+    if path == "/api/comparison/step":
+        return workflows.step(store,int(data["id"]))
     if path == "/api/learning":
         return personalization.change(store,data.get("action"),data.get("key"))
     if path == "/api/book/match":
         return {"matches":books.matches(store,data["text"][:16000])}
     if path == "/api/book/open":
-        return books.open_book(store,data.get("document"),int(data.get("move",0)))
+        return books.open_book(store,data.get("document"),int(data.get("move",0)),data.get("passage"))
     if path == "/api/session":
         chat = int(data["chat"])
         if not store.rows("SELECT id FROM chats WHERE id=?", (chat,)):

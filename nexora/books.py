@@ -28,7 +28,7 @@ def matches(store, utterance):
     return [d for d in docs if query and " "+query+" " in " "+normalize(Path(d["name"]).stem)+" "]
 
 
-def open_book(store, document=None, move=0):
+def open_book(store, document=None, move=0, passage=None):
     from agent import now
     with store.connect() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -47,6 +47,11 @@ def open_book(store, document=None, move=0):
         else:
             chat, position = session["chat"], session["position"]
         count = db.execute("SELECT count(*) FROM passages WHERE document=?", (document,)).fetchone()[0]
+        if passage is not None:
+            match = db.execute("SELECT id FROM passages WHERE id=? AND document=?",(passage,document)).fetchone()
+            if not match:
+                raise ValueError("Passage does not belong to this document")
+            position = db.execute("SELECT count(*) FROM passages WHERE document=? AND id<?",(document,passage)).fetchone()[0]
         position = max(0, min(position+move, count-1))
         order = db.execute("SELECT COALESCE(max(touched),0)+1 FROM book_sessions").fetchone()[0]
         db.execute("INSERT OR REPLACE INTO book_sessions VALUES(?,?,?,?)",(document,chat,position,order))
