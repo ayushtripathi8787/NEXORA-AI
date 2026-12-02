@@ -84,7 +84,7 @@ def transcribe_multilingual(raw, language=None):
     with _voice_lock:
         if _whisper is None:
             cache = Path(__file__).resolve().parents[1] / "models" / "whisper"
-            source = os.environ.get("NEXORA_WHISPER_MODEL", "base")
+            source = os.environ.get("NEXORA_WHISPER_MODEL", "small")
             try:
                 _whisper = WhisperModel(source, device="cpu", compute_type="int8", download_root=str(cache))
             except Exception as exc:
@@ -95,5 +95,13 @@ def transcribe_multilingual(raw, language=None):
             _, _, probabilities = _whisper.detect_language(audio=audio)
             language = max(((lang, score) for lang, score in probabilities if lang in ("hi","en")),
                            key=lambda item: item[1])[0]
-        segments, _ = _whisper.transcribe(audio, language=language, task="transcribe", beam_size=3, vad_filter=True)
+        segments, _ = _whisper.transcribe(
+            audio,
+            language=language,
+            task="transcribe",
+            beam_size=5,
+            vad_filter=True,
+            condition_on_previous_text=False,
+            initial_prompt="NEXORA, Hindi and English code switching, Hinglish, electronics, VLSI, GATE, datasheet, H2S, RS-485, Modbus, BMS, FIFO, sensor, voltage, Ollama, Qwen",
+        )
         return " ".join(s.text.strip() for s in segments if s.text.strip())
