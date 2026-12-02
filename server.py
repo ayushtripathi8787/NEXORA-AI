@@ -68,9 +68,12 @@ def build_server(store,client,port=8765,mobile=None,running=None):
                     f=store.path(q['name'][0])
                     with f.open('rb') as file: data=file.read(60001)
                     return self.send(200,{'name':f.name,'content':data[:60000].decode('utf-8',errors='replace'),'truncated':len(data)>60000})
-                files={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/studio.js':'studio.js','/capture.js':'capture.js','/reader.js':'reader.js','/workflows.js':'workflows.js','/wake.js':'wake.js'}
+                files={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/studio.js':'studio.js','/capture.js':'capture.js','/reader.js':'reader.js','/workflows.js':'workflows.js','/wake.js':'wake.js','/manifest.webmanifest':'manifest.webmanifest','/nexora-mascot.webp':'nexora-mascot.webp',**{f'/nexora-{size}.png':f'nexora-{size}.png' for size in (32,180,192,512)}}
                 if p in files:
-                    f=BASE/'web'/files[p]; return self.send(200,f.read_bytes(),(mimetypes.guess_type(f.name)[0] or 'text/plain')+'; charset=utf-8')
+                    f=BASE/'web'/files[p]
+                    kind = mimetypes.guess_type(f.name)[0] or 'application/octet-stream'
+                    if f.suffix=='.webmanifest': kind='application/manifest+json'
+                    return self.send(200,f.read_bytes(),kind)
                 return self.send(404,{'error':'Not found'})
             except Exception as e: return self.send(400,{'error':str(e)[:500]})
         def do_POST(self):
