@@ -25,6 +25,28 @@ function studioAction(parent, title, callback) {
   parent.append(button, feedback);
 }
 
+async function recognizeVoice(engine) {
+  return api('voice',{engine,pcm:encodeBytes(new Uint8Array(lastVoiceAudio.buffer,lastVoiceAudio.byteOffset,lastVoiceAudio.byteLength))});
+}
+function showVoiceAlternatives() {
+  $('voiceRetry').hidden=false;
+  $('voiceRetry').replaceChildren(
+    btn('Try Hindi transcription',async()=>retryVoice('hi')),
+    btn('Try auto language',async()=>retryVoice('auto'))
+  );
+}
+async function retryVoice(engine) {
+  if(!lastVoiceAudio) return;
+  $('notice').textContent='Trying another speech recognition setting…';
+  try{
+    const result=await recognizeVoice(engine);
+    if(!result.text) throw Error('No speech recognized. Record again in a quieter place.');
+    $('prompt').value=result.text;
+    $('recognizer').value=engine;
+    $('notice').textContent='Transcript updated. Check names and technical terms before sending.';
+    $('prompt').focus();
+  }catch(err){error(err);}
+}
 function encodeBytes(bytes) {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 8192)
@@ -140,6 +162,7 @@ function renderStudio(tab, root, item, action) {
 }
 
 let stopRecording;
+let lastVoiceAudio = null;
 async function dictate(handsFree = false) {
   if (stopRecording) return stopRecording();
   if (wakeSession) stopWake();
@@ -150,7 +173,7 @@ async function dictate(handsFree = false) {
   if (localStorage.getItem('nexora.speak')===null) $('speak').checked=true;
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw Error('Microphone access needs a secure browser context.');
-    stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
     context = new AudioContext({sampleRate:16000});
     await context.audioWorklet.addModule('/capture.js');
     const capture = new AudioWorkletNode(context,'pcm-capture');
@@ -186,9 +209,12 @@ async function dictate(handsFree = false) {
         const pcm = new Int16Array(samples);
         let pos = 0;
         for (const chunk of chunks) { pcm.set(chunk,pos); pos += chunk.length; }
-        const result = await api('voice',{engine:$('recognizer').value,pcm:encodeBytes(new Uint8Array(pcm.buffer))});
-        if (!result.text) throw Error('No speech recognized.');
-        $('prompt').value = ($('prompt').value+' '+result.text).trim();
+        if (pcm.length < 4000) throw Error('I heard very little audio. Try speaking closer to the microphone.');
+        lastVoiceAudio = pcm;
+        const result = await recognizeVoice($('recognizer').value);
+        if (!result.text) throw Error('No speech recognized. Try again or choose Hindi / Hinglish.');
+        $('prompt').value = result.text;
+        showVoiceAlternatives();
         if ($('voiceChat').checked && !busy) $('send').requestSubmit();
         else $('notice').textContent = 'Review the transcript above, then press Run agent.';
         $('prompt').focus();
