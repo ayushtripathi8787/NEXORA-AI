@@ -1,11 +1,13 @@
 """Dashboard commands, usable with Ollama offline."""
 import base64
 import json
-from . import automation, books, documents, integrations
+from . import automation, books, documents, integrations, personalization
 
 
 def handle(store, path, data):
     from agent import execute
+    if path == "/api/learning":
+        return personalization.change(store,data.get("action"),data.get("key"))
     if path == "/api/book/match":
         return {"matches":books.matches(store,data["text"][:16000])}
     if path == "/api/book/open":

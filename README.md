@@ -24,6 +24,10 @@ For an existing v1 installation, stop the old server and back up its entire **da
 
 Audio is transcribed in memory. Submitted AI questions and replies are saved as text. Navigation updates a bookmark. Talk is push-to-talk and stops after about a minute. There is no background microphone listener. Books support text PDFs and DOCX, TXT, Markdown and CSV. Limits are 40 MiB per file, 2,000 PDF pages and 8 million extracted characters. Image-only scans need OCR before import. Text extraction can lose complex table layouts.
 
+## Personal recommendations
+
+Open **For you → Enable learning** to start a local profile. It keeps category and format labels from the most recent 30 completed chat requests. Repeated subjects produce editable next-step suggestions. Repeated explicit format requests can influence future answers, while your current request takes priority. Book-related signals come from conversations in the reader. Pause stops collection and use. Reset clears the profile and dismissed suggestions. Your existing conversations and approved memories have their own storage. Learning is off until enabled.
+
 ## Use the workspace
 
 | Feature | How to use it |

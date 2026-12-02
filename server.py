@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from agent import Store, Ollama, agent, ROLES
-from nexora import api, automation
+from nexora import api, automation, personalization
 
 BASE=Path(__file__).resolve().parent
 
@@ -36,7 +36,7 @@ def build_server(store,client,port=8765):
                 if p=='/api/status':
                     try: return self.send(200,{'online':True,'models':client.models()})
                     except Exception as e: return self.send(200,{'online':False,'models':[],'error':str(e)})
-                if p=='/api/state': return self.send(200,{'chats':store.chats(),'memory':store.memory(),'tasks':store.tasks(),'approvals':store.approvals(),'files':store.files(),'documents':store.rows('SELECT d.id,d.name,s.chat FROM documents d LEFT JOIN book_sessions s ON s.document=d.id ORDER BY d.id DESC'),'briefs':store.rows('SELECT * FROM briefs ORDER BY id DESC LIMIT 60'),'schedules':store.rows('SELECT * FROM schedules ORDER BY id DESC')})
+                if p=='/api/state': return self.send(200,{'learning':personalization.profile(store),'chats':store.chats(),'memory':store.memory(),'tasks':store.tasks(),'approvals':store.approvals(),'files':store.files(),'documents':store.rows('SELECT d.id,d.name,s.chat FROM documents d LEFT JOIN book_sessions s ON s.document=d.id ORDER BY d.id DESC'),'briefs':store.rows('SELECT * FROM briefs ORDER BY id DESC LIMIT 60'),'schedules':store.rows('SELECT * FROM schedules ORDER BY id DESC')})
                 if p=='/api/history': return self.send(200,{'messages':store.history(int(q['id'][0]))})
                 if p=='/api/file':
                     f=store.path(q['name'][0])

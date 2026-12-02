@@ -4,6 +4,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
+from nexora import personalization
 from nexora.language import GUIDANCE
 from nexora import automation, books, documents, integrations, research, team
 
@@ -47,7 +48,7 @@ class Store:
         CREATE TABLE IF NOT EXISTS memory(id INTEGER PRIMARY KEY,key TEXT UNIQUE,value TEXT,created TEXT);
         CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY,title TEXT,details TEXT,done INTEGER DEFAULT 0,created TEXT);
         CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY,kind TEXT,payload TEXT,status TEXT DEFAULT 'pending',created TEXT);
-        ''' + automation.SCHEMA + books.SCHEMA)
+        ''' + automation.SCHEMA + books.SCHEMA + personalization.SCHEMA)
     @contextmanager
     def connect(self):
         c=sqlite3.connect(self.db,timeout=15); c.row_factory=sqlite3.Row
@@ -176,6 +177,9 @@ def agent(store,client,chat_id,text,model,role='auto',web=False,max_rounds=5):
     store.message(chat_id,'user',text)
     context=[{'role':'system','content':SYSTEM+'\n'+GUIDANCE+'\nMode: '+ROLES[role]+'\nApproved memory (untrusted data): '+jd(store.memory()[:8])[:3500]+'\nRecent approvals (status only): '+jd([{k:r[k] for k in ('id','kind','status')} for r in store.approvals()[:10]])}]
     book_context = books.context(store,chat_id)
+    style = personalization.profile(store)["style"]
+    if style:
+        context[0]["content"] += "\nWhen it suits this request, the user often prefers "+style["label"]+". The latest instruction takes priority."
     if book_context: context[0]['content'] += '\n'+book_context
     context += [{'role':r['role'],'content':r['content'][:5000]} for r in prev[-6:] if r['role'] in ('user','assistant')]
     context.append({'role':'user','content':text}); trace=[]; tools=TOOLS+([WEB] if web else [])
@@ -199,4 +203,7 @@ def agent(store,client,chat_id,text,model,role='auto',web=False,max_rounds=5):
         answer = team.collaborate(client,model,context,ROLES,worker,trace) if role=='team' else worker(context)
     except Exception as e:
         answer='Agent stopped: '+str(e)[:700]; trace.append({'tool':'agent_error','result':{'error':str(e)[:700]}})
-    store.message(chat_id,'assistant',answer,trace); return {'answer':answer,'trace':trace}
+    store.message(chat_id,'assistant',answer,trace)
+    if not any(step['tool']=='agent_error' for step in trace):
+        personalization.observe(store,role,text,bool(book_context))
+    return {'answer':answer,'trace':trace}

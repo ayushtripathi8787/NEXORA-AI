@@ -33,6 +33,32 @@ function encodeBytes(bytes) {
 }
 
 function renderStudio(tab, root, item, action) {
+  if (tab === 'learning') {
+    const profile = state.learning;
+    const settings = item('Learn from my activity', 'Use the last 30 completed chat requests on this device to suggest next steps and learn answer formats.');
+    const update = (actionName,key) => action('learning',{action:actionName,key});
+    settings.append(btn(profile.enabled ? 'Pause learning' : 'Enable learning',()=>update(profile.enabled ? 'pause':'enable')));
+    settings.append(btn('Reset learning',()=>{if(confirm('Clear learned patterns and hidden suggestions?'))update('reset');}));
+    if (!profile.enabled) return;
+    if (!profile.style && !profile.suggestions.length) root.append(el('p','empty','Suggestions appear after a pattern occurs twice.'));
+    if (profile.style) {
+      const s=profile.style;
+      item('Answer style', 'You asked for '+s.label+' in '+s.count+' recent requests.')
+        .append(btn('Stop using this style',()=>update('dismiss',s.key)));
+    }
+    for (const rec of profile.suggestions) {
+      const row=item(rec.title,'Based on '+rec.count+' recent '+rec.key+' requests.');
+      row.append(btn('Use suggestion',async()=>{
+        try {
+          if (busy) return;
+          if (rec.key==='reading') await openBook(null);
+          mode = rec.key==='reading'?'personal':rec.key;
+          renderModes(); $('modeTitle').textContent=modes[mode][1];
+          $('prompt').value=rec.prompt; $('prompt').focus();
+        } catch(err){error(err);}
+      }),btn('Hide suggestion',()=>update('dismiss',rec.key)));
+    }
+  }
   if (tab === 'documents') {
     const card = item('Index a document', 'PDF, Word, plain text, Markdown or CSV · 40 MiB max.');
     const input = inputField(card, 'Choose document', 'file');
