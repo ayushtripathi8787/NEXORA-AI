@@ -96,3 +96,12 @@ Wake listening is opt-in, runs in the open laptop browser, and stops on detectio
 Run `python -m unittest discover -s tests -v` using the environment with document dependencies installed. The suite covers baseline features, agent handoffs, approval-gated effects, one-shot and recurring schedules, brief retries, document parsing, duplicate titles, and reading/chat persistence. GitHub, search and speech adapters have deterministic contract tests.
 
 For browser workflows, install Playwright in a development environment, run `python -m playwright install chromium` and then `python tests/browser_smoke.py`. Alternatively set **CHROMIUM_BIN** to a Chromium executable. The test exercises a real HTTP server and SQLite with a deterministic model, at three viewport sizes.
+
+
+## Android companion app
+
+The Android app is a native WebView companion that connects to NEXORA on your laptop. It provides a phone-friendly app icon, secure Tailscale HTTPS connection, microphone access for Talk, and Android document selection for PDF imports. The laptop remains on and runs Ollama and the NEXORA data store.
+
+Download the APK from the repository's **Actions** page after the **Build Android APK** workflow completes. Open the workflow run, download the **nexora-android-debug** artifact, extract the ZIP, and install the APK. Android may ask you to allow installation from the browser or file manager you used. The build is an unsigned debug APK intended for personal testing.
+
+Open NEXORA on the laptop using **Launch_NEXORA_Mobile.bat**. In the Android app, enter the phone HTTPS URL and password printed by the laptop. Keep Tailscale connected on both devices.
