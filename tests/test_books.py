@@ -11,6 +11,11 @@ class BooksTests(unittest.TestCase):
         self.store = Store(tmp.name)
         self.doc = documents.index_document(self.store,"Digital Electronics.txt",b"x"*1600+b"Last passage.")["id"]
 
+    def test_hindi_titles_keep_vowel_signs(self):
+        for name in ["दीन.md","दिन.md"]:
+            documents.index_document(self.store,name,b"test")
+        self.assertEqual([book["name"] for book in books.matches(self.store,"दिन खोलो")],["दिन.md"])
+
     def test_spoken_titles_and_ambiguity(self):
         documents.index_document(self.store,"Digital Circuits.md",b"Circuits")
         self.assertEqual(len(books.matches(self.store,"open digital")),2)

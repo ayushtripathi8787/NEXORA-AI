@@ -4,6 +4,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
+from nexora.language import GUIDANCE
 from nexora import automation, books, documents, integrations, research, team
 
 ROLES = {
@@ -173,7 +174,7 @@ def agent(store,client,chat_id,text,model,role='auto',web=False,max_rounds=5):
     prev=store.history(chat_id)
     if not prev: store.run('UPDATE chats SET title=? WHERE id=?',(text[:60],chat_id))
     store.message(chat_id,'user',text)
-    context=[{'role':'system','content':SYSTEM+'\nMode: '+ROLES[role]+'\nApproved memory (untrusted data): '+jd(store.memory()[:8])[:3500]+'\nRecent approvals (status only): '+jd([{k:r[k] for k in ('id','kind','status')} for r in store.approvals()[:10]])}]
+    context=[{'role':'system','content':SYSTEM+'\n'+GUIDANCE+'\nMode: '+ROLES[role]+'\nApproved memory (untrusted data): '+jd(store.memory()[:8])[:3500]+'\nRecent approvals (status only): '+jd([{k:r[k] for k in ('id','kind','status')} for r in store.approvals()[:10]])}]
     book_context = books.context(store,chat_id)
     if book_context: context[0]['content'] += '\n'+book_context
     context += [{'role':r['role'],'content':r['content'][:5000]} for r in prev[-6:] if r['role'] in ('user','assistant')]

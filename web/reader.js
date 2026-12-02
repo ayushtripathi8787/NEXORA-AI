@@ -15,18 +15,23 @@ function availableVoices() {
 function updateVoices() {
   const list = $('voiceChoice'), saved = localStorage.getItem('nexora.voice');
   list.replaceChildren();
+  const auto = el('option','','Auto · match language');
+  auto.value = '';
+  list.append(auto);
   for (const voice of availableVoices()) {
     const option = el('option','',voice.name+' · '+voice.lang);
     option.value = voice.voiceURI;
     list.append(option);
   }
-  if (!list.length) list.append(el('option','','Install a device voice'));
+  if (!availableVoices().length) auto.textContent = 'Install a device voice';
   if (Array.from(list.options).some(o => o.value===saved)) list.value = saved;
 }
 
 function speakLocal(text) {
   const voices = availableVoices();
-  const voice = voices.find(v => v.voiceURI === $('voiceChoice').value) || voices[0];
+  const hindi = /[ऀ-ॿ]/u.test(text) || /\b(samjhao|samjha|karo|kaise|kya|hai|hain|aap|aapko|chahiye|mein)\b/i.test(text);
+  const voice = voices.find(v => v.voiceURI === $('voiceChoice').value)
+    || voices.find(v => v.lang.toLowerCase().startsWith(hindi ? 'hi' : 'en')) || voices[0];
   if (!voice) return error(Error('Install a local speech voice on this device to hear replies.'));
   stopSpeech();
   const generation = speakingId;
@@ -76,7 +81,16 @@ async function openBook(id, move=0, aloud=false) {
 }
 
 async function bookCommand(text) {
-  const command = text.toLowerCase().replace(/[.!?]+$/,'').trim();
+  const raw = text.toLowerCase().trim().replace(/[।.!?]+$/,'').trim();
+  const aliases = {
+    'agla panna':'next', 'agla page':'next', 'अगला पन्ना':'next', 'अगला पेज':'next',
+    'pichla panna':'previous', 'pichhla panna':'previous', 'pichla page':'previous',
+    'पिछला पन्ना':'previous', 'पिछला पेज':'previous',
+    'padh ke sunao':'read aloud', 'padhkar sunao':'read aloud', 'पढ़कर सुनाओ':'read aloud',
+    'पढ़ के सुनाओ':'read aloud', 'ruk jao':'stop audio', 'रुक जाओ':'stop audio',
+    'jahan chhoda tha':'resume my book', 'जहाँ छोड़ा था':'resume my book', 'जहां छोड़ा था':'resume my book'
+  };
+  const command = Object.hasOwn(aliases,raw) ? aliases[raw] : raw;
   if (/^(stop reading|stop audio|pause reading)$/.test(command)) { stopSpeech(); return true; }
   if (/^(resume( my)? (book|reading)|where (did (i|we)|we) (leave off|left off)|continue reading)$/.test(command)) {
     await openBook(null,0,$('speak').checked); return true;
@@ -86,7 +100,7 @@ async function bookCommand(text) {
   }
   if (activeBook && /^(read aloud|read this( page| passage)?|read to me)$/.test(command)) { speakLocal(activeBook.body); return true; }
   if (!state.documents?.length) return false;
-  const explicit = /^(?:please )?(open|read|resume)\b/.test(command);
+  const explicit = /^(?:please )?(open|read|resume)\b/.test(command) || /(?:^|\s)(?:kholo|khol do|खोलो|खोल दो)(?:$|\s)/u.test(command);
   const {matches} = await api('book/match',{text});
   if (matches.length>1) throw Error('Which title? '+matches.map(b=>b.name).join(' · '));
   if (!matches.length) {
@@ -97,7 +111,7 @@ async function bookCommand(text) {
   await openBook(book.id,0,false);
   const title = book.name.replace(/\.[^.]+$/,'').replace(/[_-]/g,' ').toLowerCase();
   // Requests that include a question continue into the book's own chat.
-  const ask = /\b(explain|summari[sz]e|compare|why|what|how|tell me|analy[sz]e)\b/.test(command);
+  const ask = /\b(explain|summari[sz]e|compare|why|what|how|tell me|analy[sz]e|samjhao|batao|samjha|kaise|kyun|kya)\b/.test(command) || /समझा|बताओ|कैसे|क्यों|क्या/u.test(command);
   if ((explicit || command===title || command===book.name.toLowerCase()) && !ask) {
     if (command.startsWith('read') || $('speak').checked) speakLocal(activeBook.body);
     return true;
@@ -106,6 +120,8 @@ async function bookCommand(text) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  $('recognizer').value = localStorage.getItem('nexora.recognizer') === 'english' ? 'english' : 'auto';
+  $('recognizer').onchange = () => localStorage.setItem('nexora.recognizer',$('recognizer').value);
   updateVoices();
   window.speechSynthesis?.addEventListener('voiceschanged',updateVoices);
   $('voiceChoice').onchange = () => localStorage.setItem('nexora.voice',$('voiceChoice').value);

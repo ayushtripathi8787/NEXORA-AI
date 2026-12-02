@@ -45,5 +45,12 @@ def handle(store, path, data):
         name = result["full_name"].replace("/", "-")[:95] + "-github.txt"
         return documents.index_document(store, name, json.dumps(result, indent=2).encode())
     if path == "/api/voice":
-        return {"text": integrations.transcribe(base64.b64decode(data["pcm"], validate=True))}
+        raw = base64.b64decode(data["pcm"], validate=True)
+        # Preserve the original recognizer for older clients without this field.
+        engine = data.get("engine", "english")
+        if engine == "auto":
+            return {"text": integrations.transcribe_multilingual(raw)}
+        if engine == "english":
+            return {"text": integrations.transcribe(raw)}
+        raise ValueError("Unknown speech recognition mode")
     return None

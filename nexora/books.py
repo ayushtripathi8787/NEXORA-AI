@@ -11,7 +11,10 @@ CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY,value TEXT);
 
 
 def normalize(text):
-    return " ".join(re.findall(r"[^\W_]+", unicodedata.normalize("NFKC",text).casefold()))
+    normalized = unicodedata.normalize("NFKC",text).casefold()
+    # Preserve Indic vowel signs and other combining marks within titles.
+    words = "".join(c if c.isalnum() or unicodedata.category(c).startswith("M") else " " for c in normalized)
+    return " ".join(words.split())
 
 
 def matches(store, utterance):

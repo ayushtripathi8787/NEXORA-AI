@@ -64,3 +64,31 @@ def open_calculator():
             raise ValueError("Install a supported desktop calculator first")
         command = [program]
     subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+_whisper = None
+
+
+def transcribe_multilingual(raw):
+    """Transcribe local mono PCM without translating. Fetch weights once if missing."""
+    global _whisper
+    if not raw or len(raw) > 1_920_000 or len(raw) % 2:
+        raise ValueError("Record up to 60 seconds of 16 kHz mono PCM")
+    try:
+        import numpy
+        from faster_whisper import WhisperModel
+    except ImportError as exc:
+        raise ValueError("Rerun Launch_NEXORA.bat to install multilingual voice support.") from exc
+    audio = numpy.frombuffer(raw, dtype="<i2").astype("float32") / 32768
+    with _voice_lock:
+        if _whisper is None:
+            cache = Path(__file__).resolve().parents[1] / "models" / "whisper"
+            source = os.environ.get("NEXORA_WHISPER_MODEL", "base")
+            try:
+                _whisper = WhisperModel(source, device="cpu", compute_type="int8", download_root=str(cache))
+            except Exception as exc:
+                raise ValueError("Could not load multilingual speech. Connect for the first model download, "
+                                 "set NEXORA_WHISPER_MODEL to a local faster-whisper model directory, "
+                                 "or choose English (Vosk) in Voice options.") from exc
+        segments, _ = _whisper.transcribe(audio, task="transcribe", beam_size=3, vad_filter=True)
+        return " ".join(s.text.strip() for s in segments if s.text.strip())

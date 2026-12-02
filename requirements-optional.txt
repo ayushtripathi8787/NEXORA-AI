@@ -3,3 +3,4 @@ pypdf>=5,<8
 defusedxml>=0.7,<1
 ddgs>=9,<10
 vosk>=0.3.45,<0.4
+faster-whisper>=1.1,<2

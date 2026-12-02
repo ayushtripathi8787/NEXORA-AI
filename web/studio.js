@@ -149,7 +149,7 @@ async function dictate() {
         const pcm = new Int16Array(samples);
         let pos = 0;
         for (const chunk of chunks) { pcm.set(chunk,pos); pos += chunk.length; }
-        const result = await api('voice',{pcm:encodeBytes(new Uint8Array(pcm.buffer))});
+        const result = await api('voice',{engine:$('recognizer').value,pcm:encodeBytes(new Uint8Array(pcm.buffer))});
         if (!result.text) throw Error('No speech recognized.');
         $('prompt').value = ($('prompt').value+' '+result.text).trim();
         if ($('voiceChat').checked && !busy) $('send').requestSubmit();
