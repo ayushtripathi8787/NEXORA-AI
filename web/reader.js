@@ -120,7 +120,7 @@ async function bookCommand(text) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  $('recognizer').value = localStorage.getItem('nexora.recognizer') === 'english' ? 'english' : 'auto';
+  $('recognizer').value = ['hi','english'].includes(localStorage.getItem('nexora.recognizer')) ? localStorage.getItem('nexora.recognizer') : 'auto';
   $('recognizer').onchange = () => localStorage.setItem('nexora.recognizer',$('recognizer').value);
   updateVoices();
   window.speechSynthesis?.addEventListener('voiceschanged',updateVoices);

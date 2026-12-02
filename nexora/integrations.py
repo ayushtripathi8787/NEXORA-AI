@@ -69,7 +69,7 @@ def open_calculator():
 _whisper = None
 
 
-def transcribe_multilingual(raw):
+def transcribe_multilingual(raw, language=None):
     """Transcribe local mono PCM without translating. Fetch weights once if missing."""
     global _whisper
     if not raw or len(raw) > 1_920_000 or len(raw) % 2:
@@ -90,5 +90,9 @@ def transcribe_multilingual(raw):
                 raise ValueError("Could not load multilingual speech. Connect for the first model download, "
                                  "set NEXORA_WHISPER_MODEL to a local faster-whisper model directory, "
                                  "or choose English (Vosk) in Voice options.") from exc
-        segments, _ = _whisper.transcribe(audio, task="transcribe", beam_size=3, vad_filter=True)
+        if language is None:
+            _, _, probabilities = _whisper.detect_language(audio=audio)
+            language = max(((lang, score) for lang, score in probabilities if lang in ("hi","en")),
+                           key=lambda item: item[1])[0]
+        segments, _ = _whisper.transcribe(audio, language=language, task="transcribe", beam_size=3, vad_filter=True)
         return " ".join(s.text.strip() for s in segments if s.text.strip())
