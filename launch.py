@@ -9,6 +9,7 @@ import time
 import venv
 
 from agent import Ollama
+from nexora.mobile import host_name
 
 ROOT = Path(__file__).resolve().parent
 
@@ -60,13 +61,17 @@ def prepare_model():
 
 
 def main():
+    args = sys.argv[1:]
+    if args == ["--mobile-setup"]:
+        host = input("Paste the Tailscale Serve host (including port, without https://): ").strip().lower()
+        args = ["--mobile-host",host_name(host)]
     prepare_model()
     python = prepare_environment()
-    return subprocess.call([python, ROOT / "server.py", *sys.argv[1:]])
+    return subprocess.call([python, ROOT / "server.py", *args])
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(f"NEXORA could not start: {error}")

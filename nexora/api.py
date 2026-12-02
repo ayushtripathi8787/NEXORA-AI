@@ -1,7 +1,7 @@
 """Dashboard commands, usable with Ollama offline."""
 import base64
 import json
-from . import automation, books, documents, integrations, personalization, workflows
+from . import automation, books, documents, integrations, personalization, wake, workflows
 
 
 def handle(store, path, data):
@@ -69,6 +69,12 @@ def handle(store, path, data):
         result = integrations.repository(data["repository"])
         name = result["full_name"].replace("/", "-")[:95] + "-github.txt"
         return documents.index_document(store, name, json.dumps(result, indent=2).encode())
+    if path == "/api/wake":
+        raw = base64.b64decode(data["pcm"], validate=True)
+        if not 32000 <= len(raw) <= 128000:
+            raise ValueError("Wake audio must be one to four seconds")
+        text = integrations.transcribe(raw, [*wake.PHRASES[1:],"[unk]"])
+        return {"detected":wake.matches(text), "heard":text}
     if path == "/api/voice":
         raw = base64.b64decode(data["pcm"], validate=True)
         # Preserve the original recognizer for older clients without this field.

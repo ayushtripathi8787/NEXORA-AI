@@ -5,11 +5,12 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from agent import Store, Ollama, agent, ROLES
 from nexora import api, automation, personalization, workflows
+from nexora.mobile import MobileAccess
 
 BASE=Path(__file__).resolve().parent
 
-def build_server(store,client,port=8765):
-    token=secrets.token_urlsafe(32); running=threading.Lock()
+def build_server(store,client,port=8765,mobile=None,running=None):
+    token=secrets.token_urlsafe(32); running=running or threading.Lock()
     class Handler(BaseHTTPRequestHandler):
         def send(self,code,data,ctype='application/json'):
             if not isinstance(data,bytes): data=json.dumps(data,ensure_ascii=False).encode()
@@ -19,13 +20,29 @@ def build_server(store,client,port=8765):
             self.end_headers(); self.wfile.write(data)
         def valid(self,write=False):
             allowed={f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}'}
-            if self.headers.get('Host') not in allowed: return False
+            host=self.headers.get('Host')
             origin=self.headers.get('Origin')
-            if origin and origin not in {'http://'+h for h in allowed}: return False
+            if mobile:
+                if host!=mobile.host: return False
+                if origin and origin!='https://'+mobile.host: return False
+                if not mobile.auth(self.headers.get('Authorization','')): return False
+            else:
+                if any(self.headers.get(h) for h in ("X-Forwarded-Host","X-Forwarded-Proto","Tailscale-User-Login")):
+                    return False
+                if host not in allowed: return False
+                if origin and origin!='http://'+host: return False
             if self.headers.get('Sec-Fetch-Site')=='cross-site': return False
             return not write or secrets.compare_digest(self.headers.get('X-Nexora-Token',''),token)
         def do_GET(self):
-            if not self.valid(): return self.send(403,{'error':'Local access only'})
+            if not self.valid():
+                if mobile and self.headers.get('Host')==mobile.host and not mobile.auth(self.headers.get('Authorization','')):
+                    self.send_response(401)
+                    self.send_header('WWW-Authenticate','Basic realm="NEXORA phone access", charset="UTF-8"')
+                    self.send_header('Cache-Control','no-store')
+                    self.send_header('Content-Length','0')
+                    self.end_headers()
+                    return
+                return self.send(403,{'error':'Local access only'})
             u=urlsplit(self.path); p=u.path; q=parse_qs(u.query)
             try:
                 if p=='/api/comparison':
@@ -41,7 +58,7 @@ def build_server(store,client,port=8765):
                     rows=store.rows('SELECT pdf FROM originals WHERE document=?',(int(q['id'][0]),))
                     if not rows: return self.send(404,{'error':'Original PDF unavailable'})
                     return self.send(200,rows[0]['pdf'],'application/pdf')
-                if p=='/api/bootstrap': return self.send(200,{'token':token,'last_chat':next((int(r['value']) for r in store.rows("SELECT value FROM preferences WHERE key='last_chat'")),None),'books':store.rows('SELECT document,chat FROM book_sessions'),'roles':list(ROLES),'chats':store.chats()})
+                if p=='/api/bootstrap': return self.send(200,{'token':token,'last_chat':next((int(r['value']) for r in store.rows("SELECT value FROM preferences WHERE key='last_chat'")),None),'books':store.rows('SELECT document,chat FROM book_sessions'),'wakeAvailable': mobile is None,'roles':list(ROLES),'chats':store.chats()})
                 if p=='/api/status':
                     try: return self.send(200,{'online':True,'models':client.models()})
                     except Exception as e: return self.send(200,{'online':False,'models':[],'error':str(e)})
@@ -51,7 +68,7 @@ def build_server(store,client,port=8765):
                     f=store.path(q['name'][0])
                     with f.open('rb') as file: data=file.read(60001)
                     return self.send(200,{'name':f.name,'content':data[:60000].decode('utf-8',errors='replace'),'truncated':len(data)>60000})
-                files={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/studio.js':'studio.js','/capture.js':'capture.js','/reader.js':'reader.js','/workflows.js':'workflows.js'}
+                files={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/studio.js':'studio.js','/capture.js':'capture.js','/reader.js':'reader.js','/workflows.js':'workflows.js','/wake.js':'wake.js'}
                 if p in files:
                     f=BASE/'web'/files[p]; return self.send(200,f.read_bytes(),(mimetypes.guess_type(f.name)[0] or 'text/plain')+'; charset=utf-8')
                 return self.send(404,{'error':'Not found'})
@@ -62,9 +79,11 @@ def build_server(store,client,port=8765):
                 if not self.headers.get('Content-Type','').startswith('application/json'): raise ValueError('JSON required')
                 n=int(self.headers.get('Content-Length','0'))
                 path=urlsplit(self.path).path
-                limit = {'/api/document':56_000_000,'/api/voice':2_600_000}.get(path, 800_000)
+                limit = {'/api/document':56_000_000,'/api/voice':2_600_000,'/api/wake':175_000}.get(path, 800_000)
                 if not 0<n<=limit: raise ValueError('Invalid request size')
                 d=json.loads(self.rfile.read(n)); p=urlsplit(self.path).path
+                if p=='/api/wake' and mobile:
+                    return self.send(403,{'error':'Wake phrase is available on the laptop dashboard.'})
                 extra = api.handle(store,p,d)
                 if extra is not None: return self.send(200,extra)
                 if p=='/api/chat/new': return self.send(200,{'id':store.create_chat()})
@@ -94,6 +113,7 @@ def build_server(store,client,port=8765):
     class LocalServer(ThreadingHTTPServer):
         def service_actions(self):
             super().service_actions()
+            if mobile: return
             import time
             if time.monotonic() >= getattr(self, "next_tick", 0):
                 self.next_tick = time.monotonic() + 5
@@ -109,15 +129,30 @@ def build_server(store,client,port=8765):
                 except Exception as exc:
                     print("Schedule check failed:", exc, flush=True)
     instance = LocalServer(('127.0.0.1',port),Handler)
-    store.run("UPDATE briefs SET status='failed',detail='Interrupted. Retry to generate the brief.' WHERE status='running'")
+    if not mobile: store.run("UPDATE briefs SET status='failed',detail='Interrupted. Retry to generate the brief.' WHERE status='running'")
     return instance
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8765); p.add_argument('--no-browser',action='store_true'); p.add_argument('--data',default=str(BASE/'data')); a=p.parse_args()
-    server=build_server(Store(a.data),Ollama(),a.port); url=f'http://127.0.0.1:{server.server_port}'
-    print(f'NEXORA is running at {url}\nLocal only. Ctrl+C to stop.',flush=True)
-    if not a.no_browser: webbrowser.open(url)
-    try: server.serve_forever()
-    except KeyboardInterrupt: pass
-    finally: server.server_close()
+    p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8765); p.add_argument('--no-browser',action='store_true'); p.add_argument('--data',default=str(BASE/'data')); p.add_argument('--mobile-host'); p.add_argument('--mobile-port',type=int,default=8766); a=p.parse_args()
+    mobile=MobileAccess(a.mobile_host) if a.mobile_host else None
+    store, client, running = Store(a.data), Ollama(), threading.Lock()
+    phone = None
+    server=build_server(store,client,a.port,running=running)
+    try:
+        if mobile:
+            phone=build_server(store,client,a.mobile_port,mobile=mobile,running=running)
+            threading.Thread(target=phone.serve_forever,daemon=True).start()
+            print(f"Phone URL: https://{mobile.host}\nUsername: nexora\nPhone password: {mobile.password}",flush=True)
+            print(f"Tailscale Serve target: 127.0.0.1:{phone.server_port}",flush=True)
+        url=f'http://127.0.0.1:{server.server_port}'
+        print(f'NEXORA is running at {url}\nCtrl+C to stop.',flush=True)
+        if not a.no_browser: webbrowser.open(url)
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if phone:
+            phone.shutdown()
+            phone.server_close()
+        server.server_close()
 if __name__=='__main__': main()

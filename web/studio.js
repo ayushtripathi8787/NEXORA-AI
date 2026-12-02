@@ -140,8 +140,9 @@ function renderStudio(tab, root, item, action) {
 }
 
 let stopRecording;
-async function dictate() {
+async function dictate(handsFree = false) {
   if (stopRecording) return stopRecording();
+  if (wakeSession) stopWake();
   const mic = $('mic');
   let stream, context, timer;
   mic.disabled = true;
@@ -155,10 +156,20 @@ async function dictate() {
     const capture = new AudioWorkletNode(context,'pcm-capture');
     const chunks = [];
     let samples = 0;
+    const started = performance.now();
+    let lastSpeech = null;
     capture.port.onmessage = event => {
       if (samples + event.data.length <= 960000) {
         chunks.push(event.data);
         samples += event.data.length;
+      }
+      if (handsFree && stopRecording) {
+        const current = performance.now();
+        let energy = 0;
+        for (const sample of event.data) energy+=sample*sample;
+        if (Math.sqrt(energy/event.data.length)>350) lastSpeech=current;
+        if (lastSpeech && current-lastSpeech>1700) stopRecording();
+        else if (!lastSpeech && current-started>10000) stopRecording();
       }
     };
     const source = context.createMediaStreamSource(stream);
@@ -195,6 +206,6 @@ async function dictate() {
   }
 }
 document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('mic').addEventListener('click', dictate);
+  document.getElementById('mic').addEventListener('click', () => dictate());
   window.speechSynthesis?.getVoices();
 });

@@ -64,7 +64,20 @@ If Ollama is not running, start `ollama serve` in a separate terminal. For a min
 
 ## Phones and tablets
 
-The layout supports portrait and landscape. The host listens on loopback. To use a separate device, use an authenticated SSH client with local port forwarding to a computer you own running both NEXORA and SSH. Forward **device 127.0.0.1:8765** to **host 127.0.0.1:8765** and open the loopback URL in the device browser. A terminal client can use `ssh -N -L 8765:127.0.0.1:8765 user@your-computer`. Merely entering the laptop's LAN address will not connect. Mobile microphone, SSH background behavior and voice availability vary by OS.
+Phone access shares the running laptop's chats, PDFs, projects, and tasks. The phone runs the dashboard in its browser. The laptop runs Ollama and has to stay awake. For HTTPS access and phone microphone support:
+
+1. Install Tailscale on your laptop and phone and sign both into the same private network.
+2. On the laptop, run `tailscale serve --https=8443 http://127.0.0.1:8766` and leave that terminal open. If Tailscale asks to enable HTTPS, follow its setup prompt. Copy the host from its HTTPS address, including **:8443**, without `https://`.
+3. Close any existing NEXORA instance. Open **Launch_NEXORA_Mobile.bat** and paste the copied host. The terminal displays the private phone URL, username **nexora**, and a new password each time NEXORA starts. On Linux or macOS use `python3 launch.py --mobile-host your-laptop.example.ts.net:8443`.
+4. On your phone with Tailscale connected, open the HTTPS URL and sign in. Use the same dashboard. Allow microphone access for **Talk**. You can add the page to your phone's home screen from its browser menu.
+
+Keep the proxy target on port **8766**. The laptop dashboard uses port **8765**. Use Tailscale **Serve** for your private network. Keep the NEXORA password private. Close NEXORA to end access.
+
+## Laptop wake phrase
+
+Open **Voice options → Test “Hey NEXORA”** and say the phrase clearly. A successful test checks your microphone and whether the local recognizer heard the phrase. Choose **Enable wake phrase** for use. When it hears the phrase, wait for **Stop recording** to appear and then say your request. The recording ends after a short pause in speech, or you can stop it manually. Review the transcript or turn on automatic submission.
+
+Wake listening is opt-in, runs in the open laptop browser, and stops on detection, when stopped manually, or after 30 minutes. Enable it again for another wake session. The English Vosk model detects the wake phrase. The normal voice setting handles your following request in English, Hindi or Hinglish. A microphone test checks the phrase and audio level. It does not enroll or verify a speaker.
 
 ## Local data and architecture
 

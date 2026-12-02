@@ -31,7 +31,7 @@ _model = None
 _voice_lock = threading.Lock()
 
 
-def transcribe(raw):
+def transcribe(raw, grammar=None):
     global _model
     directory = os.environ.get("NEXORA_VOSK_MODEL") or Path(__file__).resolve().parents[1] / "models" / "vosk-model-small-en-us-0.15"
     if not directory or not Path(directory).is_dir():
@@ -41,8 +41,9 @@ def transcribe(raw):
     from vosk import Model, KaldiRecognizer
     with _voice_lock:
         if _model is None:
-            _model = Model(directory)
-        recognizer = KaldiRecognizer(_model, 16000)
+            _model = Model(str(directory))
+        recognizer = (KaldiRecognizer(_model, 16000, json.dumps(grammar)) if grammar
+                      else KaldiRecognizer(_model, 16000))
         parts = []
         for start in range(0, len(raw), 8000):
             if recognizer.AcceptWaveform(raw[start:start+8000]):
