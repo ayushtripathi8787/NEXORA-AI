@@ -4,6 +4,8 @@ A single-user, local-first personal assistant with six specialists, a collaborat
 
 ## Start on Windows
 
+**Quick launch:** With 64-bit Python 3.11 or 3.12 and Ollama installed, double-click **Launch_NEXORA.bat**. It starts the local model service if needed, reuses installed local models (or downloads Qwen3 4B when none are available), prepares the project environment and English voice model, and opens the dashboard. First launch requires internet for missing downloads. Reuse the same launcher on subsequent runs. For individual setup steps, follow the instructions below.
+
 1. Install Python 3.11 or 3.12 (64-bit, with Python Launcher) and [Ollama](https://ollama.com/download/windows).
 2. Extract the project. Double-click **setup_windows.bat** once to install document, search and speech dependencies into a project virtual environment and fetch the offline English speech model. Internet is required during setup.
 3. Start Ollama and run `ollama pull qwen3:4b` in a terminal. Smaller machines can use `ollama pull qwen3:0.6b`. The smaller model can struggle with planning and tool selection.
