@@ -30,6 +30,10 @@ Audio is transcribed in memory. Submitted AI questions and replies are saved as 
 - Use **Projects** to group documents and save requirements, decisions and open work. Choose two indexed datasheets and start a comparison. The checklist shows direct excerpts and locations for supply, output, range and controller dependency, with a vendor question for each. Use **Draft assessment in chat** to ask the local model for a compatibility judgment against your requirements.
 - NEXORA saves progress after each datasheet. Pause after the current source, or reopen a saved comparison and resume the remaining source. Completed comparisons export editable Word and Excel files. Run the launcher to install the export dependencies.
 
+## Download a local model
+
+Open **Models** in NEXORA to browse the included Ollama model shelf. Choose **Download** to have Ollama fetch the selected model and show progress. Once installed, choose it from the model selector at the top of the dashboard. Model sizes are approximate and model licenses differ, so review the model publisher's terms for your intended use. Downloads need an internet connection and can use several gigabytes of disk space.
+
 ## Personal recommendations
 
 Open **For you → Enable learning** to start a local profile. It keeps category and format labels from the most recent 30 completed chat requests. Repeated subjects produce editable next-step suggestions. Repeated explicit format requests can influence future answers, while your current request takes priority. Book-related signals come from conversations in the reader. Pause stops collection and use. Reset clears the profile and dismissed suggestions. Your existing conversations and approved memories have their own storage. Learning is off until enabled.

@@ -20,3 +20,4 @@ main{background:radial-gradient(ellipse at 60% 0,#263b3444,transparent 62%)}
 @media(max-height:720px){main:has(#reader:not([hidden])){max-height:none}.passage{max-height:120px}}
 .mascot-logo{flex:none;object-fit:contain;background:#204237}
 .welcome-mascot{display:block;object-fit:contain;background:#172b25;border:1px solid #375749;border-radius:23px}
+#panel progress{display:block;width:100%;height:10px;margin-top:10px;accent-color:var(--mint)}

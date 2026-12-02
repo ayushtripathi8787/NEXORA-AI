@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const modes={auto:['✦','Command center'],team:['◇','Agent team'],personal:['◉','Personal assistant'],research:['⌕','Research lab'],coding:['‹›','Coding studio'],engineering:['⚙','Engineering & R&D'],office:['▤','Office assistant'],tasks:['☷','Task planner']};
 let token='',chat=null,mode='auto',tab='approvals',state={},busy=false,online=false;
+let modelPoll=null;
 const el=(tag,cls,text)=>{let n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 function btn(text,fn,cls=''){let b=el('button',cls,text);b.type='button';b.addEventListener('click',fn);return b}
 function error(e){$('notice').textContent=e.message||String(e)}
@@ -24,7 +25,33 @@ async function newChat(){if(busy)return;try{let x=await api('chat/new',{});await
 function setBusy(v){busy=v;$('submit').disabled=v;$('new').disabled=v;$('model').disabled=v;$('submit').textContent=v?'Agent running…':'Run agent ↗';renderChats()}
 async function status(){try{let s=await api('status'),selected=$('model').value;$('model').replaceChildren();for(let m of s.models)$('model').append(el('option','',m));if(s.models.includes(selected))$('model').value=selected;else if(s.models.includes('qwen3:4b'))$('model').value='qwen3:4b';online=s.online&&s.models.length>0;$('status').textContent=online?'● Local model ready':s.online?'No local model installed':'Ollama offline';$('status').classList.toggle('good',online);if(!online)$('notice').textContent=s.online?'Run ollama pull qwen3:4b, then refresh.':'Start Ollama, then press refresh. The dashboard is usable without the model.';else $('notice').textContent='';setBusy(busy)}catch(e){error(e)}}
 async function refreshState(){state=await api('state');renderChats();renderPanel()}
+async function renderModels(root,item){
+  const card=item('Local models','Download a model to this computer. Ollama downloads the files directly. Allow enough disk space.');
+  try{
+    const data=await api('models');
+    for(const model of data.catalog){
+      const row=item(model.name,model.size+' · '+model.use);
+      row.append(btn(model.installed?'Installed':'Download',async()=>{
+        if(model.installed){$('model').value=model.name;return;}
+        try{await api('models/download',{name:model.name});renderPanel();}catch(err){error(err);}
+      }));
+    }
+    const job=data.download;
+    if(job.state==='downloading'||job.state==='failed'||job.state==='complete'){
+      const progress=job.total?Math.floor(100*job.completed/job.total)+'%':job.status;
+      const row=item(job.name,job.state==='failed'?job.error:job.status+' · '+progress);
+      if(job.total){const bar=el('progress');bar.max=job.total;bar.value=job.completed;row.append(bar);}
+      if(job.state==='downloading'){
+        modelPoll=setInterval(()=>{if(tab==='models')renderPanel();},1500);
+      }else if(job.state==='complete'){
+        await status();
+      }
+    }
+  }catch(err){root.append(el('p','empty',err.message));}
+}
 function renderPanel(){let root=$('panel');root.replaceChildren();for(let b of $('tabs').children)b.classList.toggle('active',b.dataset.tab===tab);const item=(title,body)=>{let x=el('div','item');x.append(el('b','',title));if(body!==undefined)x.append(el('p','',body));root.append(x);return x};const action=async(path,data)=>{try{await api(path,data);await refreshState()}catch(e){error(e)}};
+if(modelPoll){clearInterval(modelPoll);modelPoll=null;}
+if(tab==='models') renderModels(root,item);
 renderWorkflows(tab,root,item,action);
 renderStudio(tab,root,item,action);
 if(tab==='approvals'){let a=state.approvals||[];if(!a.length)root.append(el('p','empty','No proposed actions. Ask the agent to remember a fact, create a task or save a file.'));for(let r of a){let p=r.payload,x=item(r.kind.toUpperCase()+' · #'+r.id);x.append(el('small',r.status==='pending'?'pending':'',r.status));let details=el('details');details.open=r.status==='pending';details.append(el('summary','','Review exact action'),el('pre','',JSON.stringify(p,null,2)));x.append(details);if(r.status==='pending'){let a=el('div','actions');a.append(btn('Approve',()=>action('approval',{id:r.id,approve:true}),'approve'),btn('Reject',()=>action('approval',{id:r.id,approve:false}),'reject'));x.append(a)}}}

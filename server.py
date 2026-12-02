@@ -4,13 +4,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from agent import Store, Ollama, agent, ROLES
-from nexora import api, automation, personalization, workflows
+from nexora import api, automation, personalization, workflows, models
 from nexora.mobile import MobileAccess
 
 BASE=Path(__file__).resolve().parent
 
 def build_server(store,client,port=8765,mobile=None,running=None):
-    token=secrets.token_urlsafe(32); running=running or threading.Lock()
+    token=secrets.token_urlsafe(32); running=running or threading.Lock(); model_manager=models.Manager(client)
     class Handler(BaseHTTPRequestHandler):
         def send(self,code,data,ctype='application/json'):
             if not isinstance(data,bytes): data=json.dumps(data,ensure_ascii=False).encode()
@@ -59,6 +59,8 @@ def build_server(store,client,port=8765,mobile=None,running=None):
                     if not rows: return self.send(404,{'error':'Original PDF unavailable'})
                     return self.send(200,rows[0]['pdf'],'application/pdf')
                 if p=='/api/bootstrap': return self.send(200,{'token':token,'last_chat':next((int(r['value']) for r in store.rows("SELECT value FROM preferences WHERE key='last_chat'")),None),'books':store.rows('SELECT document,chat FROM book_sessions'),'wakeAvailable': mobile is None,'roles':list(ROLES),'chats':store.chats()})
+                if p=='/api/models':
+                    return self.send(200,models.view(client,model_manager))
                 if p=='/api/status':
                     try: return self.send(200,{'online':True,'models':client.models()})
                     except Exception as e: return self.send(200,{'online':False,'models':[],'error':str(e)})
@@ -85,6 +87,8 @@ def build_server(store,client,port=8765,mobile=None,running=None):
                 limit = {'/api/document':56_000_000,'/api/voice':2_600_000,'/api/wake':175_000}.get(path, 800_000)
                 if not 0<n<=limit: raise ValueError('Invalid request size')
                 d=json.loads(self.rfile.read(n)); p=urlsplit(self.path).path
+                if p=='/api/models/download':
+                    return self.send(202,model_manager.start(d.get('name','')))
                 if p=='/api/wake' and mobile:
                     return self.send(403,{'error':'Wake phrase is available on the laptop dashboard.'})
                 extra = api.handle(store,p,d)
